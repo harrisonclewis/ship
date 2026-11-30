@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/harrisonclewis/ship/internal/ops"
+	"github.com/harrisonclewis/ship/internal/remote"
 )
 
 func (m *model) View() string {
@@ -206,15 +208,18 @@ func colourFor(kind string) lipgloss.Style {
 
 func (m *model) viewServers() string {
 	inner := m.width - 2
-	rows := max(1, m.bodyHeight()-4)
+	rows := m.visibleServerRows()
 	names := m.backend.Servers()
 	body := make([]string, 0, rows+1)
 
-	showApps := inner >= 68
+	showApps := inner >= 72
 	showIP := inner >= 50
 	nameW := 18
 	ipW := 18
 	appsW := 20
+	if showApps {
+		appsW = min(appsW, inner-2-nameW-ipW-len(requiresAuthentication))
+	}
 	statusW := inner - 2 - nameW - ipW - appsW
 	if !showApps {
 		statusW = inner - 2 - nameW - ipW
@@ -272,6 +277,9 @@ func (m *model) serverRow(name string, nameW, ipW, appsW, statusW int, showIP, s
 		apps = fmt.Sprintf("%d  %s", len(appNames), joinLimited(appNames, appsW-4))
 	}
 	status, kind := m.statusText(name)
+	if status == requiresAuthentication && statusW < len(status) {
+		status = "Auth needed"
+	}
 	ip := m.serverHost(name)
 
 	cursor := " "
@@ -446,8 +454,10 @@ func (m *model) viewServer() string {
 	}
 	if report, ok := m.statuses[m.serverName]; ok && report.RebootRequired {
 		lines = append(lines, styleWarning.Render("reboot required"))
-	} else if errText := m.statusErr[m.serverName]; errText != "" {
-		lines = append(lines, styleError.Render(clip(errText, m.width-6)))
+	} else if err := m.statusErr[m.serverName]; errors.Is(err, remote.ErrSSHAuthentication) {
+		lines = append(lines, styleWarning.Render("Press K to unlock your SSH key."))
+	} else if err != nil {
+		lines = append(lines, styleError.Render(clip(err.Error(), m.width-6)))
 	}
 	info := strings.Join(lines, "\n")
 	infoHeight := strings.Count(info, "\n") + 3

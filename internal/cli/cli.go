@@ -183,6 +183,8 @@ func dispatchCommand(o *options, cfg *config.Config, server string, args []strin
 		return requireNoArgs(cmd, rest, func() error {
 			return o.ops(cfg).Setup(context.Background(), server)
 		})
+	case "ssh":
+		return cmdSSH(o, cfg, server, rest)
 	case "lock-ssh":
 		return requireNoArgs(cmd, rest, func() error { return cmdLockSSH(o, cfg, server) })
 	case "vps":
@@ -1340,6 +1342,7 @@ Servers:
 
 Commands:
   setup                         prepare the VPS (re-runnable)
+  ssh unlock                   load the configured key into your SSH agent
   lock-ssh                      key-only SSH, no root login
   vps update                    apt update, full upgrade, autoremove
   vps reboot                    reboot the VPS

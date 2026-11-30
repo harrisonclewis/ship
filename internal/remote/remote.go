@@ -75,6 +75,9 @@ func (e ExecRunner) Run(c Cmd) error {
 	if c.Env != nil {
 		cmd.Env = c.Env
 	}
+	if c.Path == "ssh" && !c.TTY {
+		return runBatchSSH(cmd)
+	}
 	return cmd.Run()
 }
 

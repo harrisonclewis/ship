@@ -50,12 +50,18 @@ servers:
 
 Or leave it out, and ship uses your ssh config and agent.
 
-If the key has a passphrase, load it into your agent before running ship. ship can't type the passphrase for you:
+For a passphrase-protected key, use a terminal with a running SSH agent.
 
 ```sh
-eval "$(ssh-agent -s)"
-ssh-add ~/.ssh/prod
+ship prod ssh unlock
 ```
+
+In the TUI, select or click a server marked **Requires authentication** to
+open the unlock dialog. You can also press `K` on the server screen or choose
+**Unlock SSH key** under **Server actions**. Confirm to open OpenSSH's hidden passphrase
+prompt. Ship refreshes status after the key loads. Both flows use the server's
+`identity_file`. For SSH aliases with no explicit key in Ship, use `ssh-add`
+with the key path from your SSH config.
 
 Now run [setup](add-a-server.md#3-prepare-the-server). It copies root's keys to the admin user (`ops` by default), so the same key logs in as that user afterwards.
 

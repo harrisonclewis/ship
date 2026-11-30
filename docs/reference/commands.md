@@ -23,6 +23,7 @@ With only one server in `ship.yaml`, the server name is optional.
 | Command | What it does |
 |---|---|
 | `ship <server> setup` | prepare or re-run the server from its desired settings |
+| `ship <server> ssh unlock` | load the configured identity into the local SSH agent with an interactive passphrase prompt |
 | `ship <server> lock-ssh` | key-only SSH, no root login |
 | `ship <server> vps update` | apt update, full-upgrade, autoremove |
 | `ship <server> vps reboot` | reboot the server (with confirmation) |

@@ -45,7 +45,7 @@ func Run(opts Options) error {
 	backend := newRealBackend(cfg, opts.DryRun, opts.Agent, in)
 	m := newModel(cfg, backend, doc, path, opts.DryRun)
 
-	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithInput(in), tea.WithOutput(out))
+	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithInput(in), tea.WithOutput(out))
 	_, err = p.Run()
 	return err
 }

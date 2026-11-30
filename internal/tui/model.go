@@ -18,6 +18,7 @@ import (
 	"github.com/harrisonclewis/ship/internal/config"
 	"github.com/harrisonclewis/ship/internal/localedit"
 	"github.com/harrisonclewis/ship/internal/ops"
+	"github.com/harrisonclewis/ship/internal/remote"
 	"github.com/harrisonclewis/ship/internal/yamldoc"
 )
 
@@ -45,6 +46,7 @@ const (
 	saProxySync
 	saSetup
 	saServerSettings
+	saUnlockSSH
 	saLockSSH
 	saVPSUpdate
 	saReboot
@@ -68,6 +70,7 @@ var serverActionDefs = []serverActionDef{
 	{"P", "Sync Caddy (reload)", "Render the Caddyfile and reload Caddy without recreating it", saProxySync, false},
 	{"s", "Setup", "Prepare packages, users, Docker and the backup timer", saSetup, false},
 	{"g", "Server settings", "Change admin_user and caddy_image on the server", saServerSettings, false},
+	{"K", "Unlock SSH key", "Enter the key passphrase in your terminal", saUnlockSSH, false},
 	{"l", "Lock SSH", "Disable password and root SSH logins", saLockSSH, true},
 	{"u", "VPS update", "apt update, full upgrade and autoremove", saVPSUpdate, false},
 	{"R", "Reboot", "Reboot the server", saReboot, true},
@@ -228,7 +231,8 @@ type model struct {
 	runSeq     int
 
 	statuses      map[string]ops.StatusReport
-	statusErr     map[string]string
+	statusErr     map[string]error
+	openingServer string
 	statusLoading map[string]bool
 
 	variances       map[string]ops.VarianceReport
@@ -362,7 +366,7 @@ func newModel(cfg *config.Config, backend Backend, doc *yamldoc.Doc, path string
 		byID:            map[int]*activity{},
 		runs:            map[string]int{},
 		statuses:        map[string]ops.StatusReport{},
-		statusErr:       map[string]string{},
+		statusErr:       map[string]error{},
 		statusLoading:   map[string]bool{},
 		variances:       map[string]ops.VarianceReport{},
 		varianceErr:     map[string]string{},
@@ -448,11 +452,20 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyMsg:
 		return m.handleKey(msg)
+	case tea.MouseMsg:
+		return m, m.openClickedServer(msg)
 	case statusMsg:
 		delete(m.statusLoading, msg.server)
+		opening := m.openingServer == msg.server
+		if opening {
+			m.openingServer = ""
+		}
 		if msg.err != nil {
-			m.statusErr[msg.server] = msg.err.Error()
+			m.statusErr[msg.server] = msg.err
 			delete(m.statuses, msg.server)
+			if opening && m.page == pageServer && m.confirm == nil && m.form == nil && errors.Is(msg.err, remote.ErrSSHAuthentication) {
+				m.openSSHUnlock()
+			}
 			return m, nil
 		}
 		delete(m.statusErr, msg.server)
@@ -554,6 +567,13 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case terminalReadyMsg:
 		return m, m.terminalReady(msg)
+	case sshUnlockDoneMsg:
+		if msg.err != nil {
+			m.showToast(toastError, "Could not unlock SSH key. Check the terminal output and your SSH agent.")
+			return m, nil
+		}
+		m.showToast(toastInfo, "SSH key loaded for "+msg.server+".")
+		return m, m.refreshServer(msg.server)
 	case terminalDoneMsg:
 		if msg.trustHost != "" {
 			var startErr *exec.Error
@@ -833,6 +853,8 @@ func (m *model) handleServerKey(key string) (tea.Model, tea.Cmd) {
 		return m, m.runServerAction(saSetup)
 	case "g":
 		return m, m.runServerAction(saServerSettings)
+	case "K":
+		return m, m.runServerAction(saUnlockSSH)
 	case "l":
 		return m, m.runServerAction(saLockSSH)
 	case "u":
@@ -1328,6 +1350,12 @@ func (m *model) openServer(name string) tea.Cmd {
 	m.serverName = name
 	m.appCursor = 0
 	m.toast = nil
+	if errors.Is(m.statusErr[name], remote.ErrSSHAuthentication) {
+		m.openingServer = ""
+		m.openSSHUnlock()
+		return nil
+	}
+	m.openingServer = name
 	return m.refreshServer(name)
 }
 
@@ -1663,6 +1691,9 @@ func (m *model) runServerAction(action serverAction) tea.Cmd {
 		return m.startRun(Request{Action: ActSetup, Server: m.serverName})
 	case saServerSettings:
 		m.openServerSettingsForm(m.serverName)
+		return nil
+	case saUnlockSSH:
+		m.openSSHUnlock()
 		return nil
 	case saLockSSH:
 		server := m.serverName
@@ -2607,7 +2638,10 @@ func (m *model) statusText(server string) (string, string) {
 	if m.statusLoading[server] && !ok {
 		return "…", "muted"
 	}
-	if errText := m.statusErr[server]; errText != "" {
+	if err := m.statusErr[server]; err != nil {
+		if errors.Is(err, remote.ErrSSHAuthentication) {
+			return requiresAuthentication, "warning"
+		}
 		return "unreachable", "error"
 	}
 	if !ok {

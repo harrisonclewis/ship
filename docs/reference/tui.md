@@ -62,6 +62,7 @@ When anything is out of sync, an alert at the top of the page lists each item, f
 | `P` | **Sync Caddy (reload)** (`proxy sync`); reloads without recreating Caddy |
 | `s` | setup |
 | `g` | server settings (`admin_user`, `caddy_image`) |
+| `K` | unlock the configured SSH key in your terminal |
 | `l` | lock SSH (asks first) |
 | `u` | VPS update |
 | `R` | reboot (asks first) |
@@ -91,9 +92,12 @@ When anything is out of sync, an alert at the top of the page lists each item, f
 
 `↑`/`↓`, `j`/`k` move, `Enter` runs, `Esc` goes back. The app actions page shows the app's **CONFIG** and health badges, plus the server-recorded **LAST DEPLOYED** time (UTC RFC3339, or `-` when no time was stored for an older deploy). A no-op deploy, failed deploy or restart keeps the previous time.
 
+Servers that rejected a public-key login show **Requires authentication**.
+Click the server row or select it and press `Enter` to open the unlock dialog.
+
 ## Server actions screen
 
-`m` opens the same actions as a list. It includes deploy all, backup all, **Restart Caddy**, **Sync Caddy (reload)**, setup, server settings, lock SSH, VPS update, reboot, add app, edit server and delete server.
+`m` opens the same actions as a list. It includes deploy all, backup all, **Restart Caddy**, **Sync Caddy (reload)**, setup, server settings, unlock SSH key, lock SSH, VPS update, reboot, add app, edit server and delete server.
 
 `↑`/`↓`, `j`/`k` move, `Enter` runs, `Esc` goes back. Lock SSH, reboot, rollback, restore, delete and deploy all ask first.
 
